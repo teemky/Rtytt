@@ -1,0 +1,164 @@
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+local copyEvent = ReplicatedStorage:WaitForChild("CopyItemEvent")
+
+-- ==================== สร้าง UI ====================
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "CopyItemUI"
+screenGui.ResetOnSpawn = false
+screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+screenGui.Parent = playerGui
+
+-- กรอบหลัก
+local mainFrame = Instance.new("Frame")
+mainFrame.Name = "MainFrame"
+mainFrame.Size = UDim2.new(0, 320, 0, 180)
+mainFrame.Position = UDim2.new(1, -340, 0.5, -90)
+mainFrame.BackgroundColor3 = Color3.fromRGB(25, 25, 35)
+mainFrame.BorderSizePixel = 0
+mainFrame.Parent = screenGui
+
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 14)
+corner.Parent = mainFrame
+
+local stroke = Instance.new("UIStroke")
+stroke.Color = Color3.fromRGB(80, 120, 255)
+stroke.Thickness = 2
+stroke.Parent = mainFrame
+
+-- หัวข้อ
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, -20, 0, 36)
+title.Position = UDim2.new(0, 10, 0, 8)
+title.BackgroundTransparency = 1
+title.Text = "ระบบคัดลอกไอเท็ม"
+title.TextColor3 = Color3.fromRGB(255, 255, 255)
+title.Font = Enum.Font.GothamBold
+title.TextSize = 20
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.Parent = mainFrame
+
+-- แสดง Tool ที่ถืออยู่
+local toolLabel = Instance.new("TextLabel")
+toolLabel.Size = UDim2.new(1, -20, 0, 28)
+toolLabel.Position = UDim2.new(0, 10, 0, 48)
+toolLabel.BackgroundTransparency = 1
+toolLabel.Text = "กำลังถือ: ไม่มี"
+toolLabel.TextColor3 = Color3.fromRGB(180, 180, 200)
+toolLabel.Font = Enum.Font.Gotham
+toolLabel.TextSize = 15
+toolLabel.TextXAlignment = Enum.TextXAlignment.Left
+toolLabel.Parent = mainFrame
+
+-- ปุ่มคัดลอก
+local copyButton = Instance.new("TextButton")
+copyButton.Size = UDim2.new(1, -20, 0, 42)
+copyButton.Position = UDim2.new(0, 10, 0, 88)
+copyButton.BackgroundColor3 = Color3.fromRGB(60, 110, 255)
+copyButton.Text = "คัดลอกไอเท็ม (C)"
+copyButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+copyButton.Font = Enum.Font.GothamBold
+copyButton.TextSize = 16
+copyButton.AutoButtonColor = false
+copyButton.Parent = mainFrame
+
+local btnCorner = Instance.new("UICorner")
+btnCorner.CornerRadius = UDim.new(0, 10)
+btnCorner.Parent = copyButton
+
+-- ข้อความแจ้งเตือน
+local notifyLabel = Instance.new("TextLabel")
+notifyLabel.Size = UDim2.new(1, -20, 0, 28)
+notifyLabel.Position = UDim2.new(0, 10, 0, 140)
+notifyLabel.BackgroundTransparency = 1
+notifyLabel.Text = ""
+notifyLabel.TextColor3 = Color3.fromRGB(120, 255, 160)
+notifyLabel.Font = Enum.Font.Gotham
+notifyLabel.TextSize = 14
+notifyLabel.TextXAlignment = Enum.TextXAlignment.Left
+notifyLabel.Parent = mainFrame
+
+-- ==================== ฟังก์ชัน ====================
+local function updateToolLabel()
+	local character = player.Character
+	if character then
+		local tool = character:FindFirstChildOfClass("Tool")
+		if tool then
+			toolLabel.Text = "กำลังถือ: " .. tool.Name
+			toolLabel.TextColor3 = Color3.fromRGB(120, 220, 255)
+		else
+			toolLabel.Text = "กำลังถือ: ไม่มี"
+			toolLabel.TextColor3 = Color3.fromRGB(180, 180, 200)
+		end
+	else
+		toolLabel.Text = "กำลังถือ: ไม่มี"
+		toolLabel.TextColor3 = Color3.fromRGB(180, 180, 200)
+	end
+end
+
+local function showNotify(text, isSuccess)
+	notifyLabel.Text = text
+	notifyLabel.TextColor3 = isSuccess and Color3.fromRGB(120, 255, 160) or Color3.fromRGB(255, 120, 120)
+	task.delay(2.5, function()
+		if notifyLabel.Text == text then
+			notifyLabel.Text = ""
+		end
+	end)
+end
+
+local function tryCopy()
+	local character = player.Character
+	if not character then
+		showNotify("ไม่พบตัวละคร", false)
+		return
+	end
+
+	local tool = character:FindFirstChildOfClass("Tool")
+	if not tool then
+		showNotify("กรุณาถือไอเท็มก่อน", false)
+		return
+	end
+
+	copyEvent:FireServer(tool.Name)
+end
+
+-- เอฟเฟกต์ปุ่ม
+copyButton.MouseEnter:Connect(function()
+	TweenService:Create(copyButton, TweenInfo.new(0.15), {BackgroundColor3 = Color3.fromRGB(90, 140, 255)}):Play()
+end)
+
+copyButton.MouseLeave:Connect(function()
+	TweenService:Create(copyButton, TweenInfo.new(0.15), {BackgroundColor3 = Color3.fromRGB(60, 110, 255)}):Play()
+end)
+
+copyButton.MouseButton1Click:Connect(tryCopy)
+
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+	if gameProcessed then return end
+	if input.KeyCode == Enum.KeyCode.C then
+		tryCopy()
+	end
+end)
+
+copyEvent.OnClientEvent:Connect(function(success, message)
+	showNotify(message, success)
+end)
+
+-- อัปเดตชื่อ Tool ทุก ๆ 0.3 วินาที
+task.spawn(function()
+	while true do
+		updateToolLabel()
+		task.wait(0.3)
+	end
+end)
+
+player.CharacterAdded:Connect(function()
+	task.wait(0.5)
+	updateToolLabel()
+end)
